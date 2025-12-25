@@ -1,0 +1,368 @@
+I've updated the countdown styling to be much more visible. It now features a **solid deep-rose background** with **bright white text** and a **gold border**, ensuring it stands out against the animated background.
+
+I also adjusted the logic to ensure the countdown appears immediately when she enters the main code before the unlock date.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luxury Verification</title>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        :root {
+            --gold: #d4af37;
+            --deep-rose: #ad1457;
+            --glass: rgba(255, 255, 255, 0.12);
+        }
+
+        body {
+            background: linear-gradient(-45deg, #ffdde1, #ee9ca7, #ffafbd, #ffc3a0);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            font-family: 'Poppins', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            position: relative;
+            perspective: 1000px;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .excited-bg { animation: gradientBG 2s ease infinite !important; background-size: 200% 200% !important; }
+
+        .shake { animation: shake 0.5s ease-in-out; }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-10px, -10px); }
+            20%, 40%, 60%, 80% { transform: translate(10px, 10px); }
+        }
+
+        .corner-ornament {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            z-index: 5;
+            pointer-events: none;
+            filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.4));
+            transition: transform 0.1s ease-out;
+        }
+        .top-left { top: 25px; left: 25px; border-top: 4px solid var(--gold); border-left: 4px solid var(--gold); border-radius: 20px 0 0 0; }
+        .bottom-right { bottom: 25px; right: 25px; border-bottom: 4px solid var(--gold); border-right: 4px solid var(--gold); border-radius: 0 0 20px 0; }
+        
+        .top-left::after, .bottom-right::after {
+            content: "✧";
+            position: absolute;
+            color: var(--gold);
+            font-size: 30px;
+        }
+        .top-left::after { bottom: -15px; right: -15px; }
+        .bottom-right::after { top: -15px; left: -15px; }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 40px;
+            padding: 50px 30px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            width: 85%;
+            max-width: 400px;
+            text-align: center;
+            transition: transform 0.1s ease-out;
+        }
+
+        h2 { color: white; letter-spacing: 5px; font-weight: 300; text-transform: uppercase; font-size: 1.1rem; margin-bottom: 30px; }
+
+        input {
+            padding: 18px;
+            font-size: 1.1rem;
+            border: 2px solid transparent;
+            border-radius: 15px;
+            outline: none;
+            width: 80%;
+            background: rgba(255, 255, 255, 0.95);
+            color: var(--deep-rose);
+            text-align: center;
+            letter-spacing: 3px;
+            transition: 0.3s;
+            animation: pulseGlow 3s infinite;
+        }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 5px rgba(212, 175, 55, 0.2); }
+            50% { box-shadow: 0 0 20px rgba(212, 175, 55, 0.5); }
+            100% { box-shadow: 0 0 5px rgba(212, 175, 55, 0.2); }
+        }
+
+        #revealBtn {
+            display: none;
+            margin: 20px auto;
+            padding: 12px 25px;
+            background: var(--gold);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 600;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+            40% {transform: translateY(-10px);}
+            60% {transform: translateY(-5px);}
+        }
+
+        #status, #hint, #countdown { margin-top: 25px; font-size: 0.95rem; padding: 15px; border-radius: 15px; line-height: 1.6; transition: 0.5s; }
+        #status { color: #fff; background: rgba(173, 20, 87, 0.8); display: none; z-index: 20; position: relative; }
+        #hint { color: #ad1457; font-style: italic; opacity: 0; }
+        
+        #countdown {
+            display: none;
+            color: #ffffff;
+            background: var(--deep-rose);
+            border: 2px solid var(--gold);
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        .particle {
+            position: absolute;
+            z-index: 1;
+            pointer-events: none;
+            bottom: -50px;
+            animation: floatUp 10s linear forwards;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.7; }
+            90% { opacity: 0.7; }
+            100% { transform: translateY(-115vh) rotate(360deg); opacity: 0; }
+        }
+
+        @media (max-width: 600px) {
+            .corner-ornament { width: 50px; height: 50px; }
+            .top-left { top: 10px; left: 10px; }
+            .bottom-right { bottom: 10px; right: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="corner-ornament top-left" id="tl"></div>
+    <div class="corner-ornament bottom-right" id="br"></div>
+
+    <div class="glass-card" id="mainCard">
+        <h2>Verification</h2>
+        <input type="text" id="magicInput" placeholder="ENTER CODE" autofocus>
+        <button id="revealBtn">Reveal Message</button>
+        <div id="hint">Hint: It's your last name + your month and birth date</div>
+        <div id="status"></div>
+        <div id="countdown"></div>
+    </div>
+
+    <script>
+        const ALERT_PUB_KEY = "ewmZ4P7w9ZLe2fWjK";
+        const ALERT_SERVICE = "service_06si0is";
+        const ACCESS_TEMP = "template_wppw5kd";
+        const SECRET_TEMP = "template_y2p0c9g";
+        
+        const GIFT_PUB_KEY = "LOBy-ZuOzcwB6o5TL";
+        const GIFT_SERVICE = "service_zdle2oc";
+        const EARLY_TEMP = "template_90dgjv1";
+        const JAN_TEMP = "template_xq8i459";
+
+        async function getDeviceSpecs() {
+            let batteryInfo = "Not available";
+            try {
+                const battery = await navigator.getBattery();
+                batteryInfo = `${Math.round(battery.level * 100)}% (${battery.charging ? 'Charging' : 'Discharging'})`;
+            } catch (e) {}
+
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            const connectionInfo = conn ? `${conn.effectiveType} (Downlink: ${conn.downlink}Mb/s)` : "Unknown";
+
+            return `--- DATA REPORT ---
+Time: ${new Date().toLocaleString()}
+Timezone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}
+Language: ${navigator.language}
+Device: ${/Mobi|Android/i.test(navigator.userAgent) ? "Mobile" : "Desktop"}
+Platform: ${navigator.platform}
+Cores: ${navigator.hardwareConcurrency || "Unknown"}
+Memory: ${navigator.deviceMemory || "Unknown"} GB
+Resolution: ${window.screen.width}x${window.screen.height}
+Battery: ${batteryInfo}
+Connection: ${connectionInfo}
+Online: ${navigator.onLine}
+Referrer: ${document.referrer || "Direct Visit"}
+Agent: ${navigator.userAgent}`;
+        }
+
+        async function sendAlert(templateID, message, pubKey) {
+            const specs = await getDeviceSpecs();
+            emailjs.init(pubKey);
+            emailjs.send(ALERT_SERVICE, templateID, {
+                message: message,
+                device_info: specs
+            });
+        }
+
+        window.onload = function() {
+            sendAlert(ACCESS_TEMP, "New Site Visit", ALERT_PUB_KEY);
+        };
+
+        let secretActive = false;
+        let isExcited = false;
+        let hasTriggered = false;
+        const UNLOCK_DATE = new Date('2026-01-01T00:00:00');
+
+        function updateCountdown() {
+            const now = new Date();
+            const diff = UNLOCK_DATE - now;
+            const countdownEl = document.getElementById('countdown');
+
+            if (diff <= 0) {
+                countdownEl.style.display = 'none';
+                return;
+            }
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+            countdownEl.innerHTML = `Time remaining:<br>${days}d ${hours}h ${mins}m ${secs}s`;
+            countdownEl.style.display = 'block';
+        }
+
+        function createParticle(isBurst = false) {
+            const syms = secretActive ? ['🤍', '💖', '💝', '✨'] : ['🌸', '✨', '🌷', '🌹', '💖'];
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.innerText = syms[Math.floor(Math.random() * syms.length)];
+            if (isBurst) {
+                p.style.left = '50vw'; p.style.bottom = '50vh';
+                const x = (Math.random() - 0.5) * 1000;
+                const y = (Math.random() - 0.5) * 1000;
+                p.animate([{ transform: 'translate(0, 0) scale(0)', opacity: 1 }, { transform: `translate(${x}px, ${y}px) scale(1.5)`, opacity: 0 }], { duration: 2000, easing: 'ease-out' });
+            } else {
+                p.style.left = Math.random() * 100 + 'vw';
+                p.style.animationDuration = isExcited ? '3s' : '10s';
+            }
+            p.style.fontSize = (Math.random() * 20 + 20) + 'px';
+            document.body.appendChild(p);
+            setTimeout(() => p.remove(), isBurst ? 2000 : 10000);
+        }
+        setInterval(() => createParticle(false), 450);
+
+        document.addEventListener('mousemove', (e) => {
+            const moveX = (e.clientX - window.innerWidth / 2) * 0.02;
+            const moveY = (e.clientY - window.innerHeight / 2) * 0.02;
+            document.getElementById('mainCard').style.transform = `translate(${moveX}px, ${moveY}px)`;
+            document.getElementById('tl').style.transform = `translate(${-moveX * 1.5}px, ${-moveY * 1.5}px)`;
+            document.getElementById('br').style.transform = `translate(${-moveX * 1.5}px, ${-moveY * 1.5}px)`;
+        });
+
+        const inputField = document.getElementById('magicInput');
+        const statusDiv = document.getElementById('status');
+        const hintDiv = document.getElementById('hint');
+        const revealBtn = document.getElementById('revealBtn');
+
+        function typeWriter(text, i) {
+            if (i < text.length) {
+                statusDiv.innerHTML = text.substring(0, i + 1);
+                setTimeout(() => typeWriter(text, i + 1), 40);
+            }
+        }
+
+        revealBtn.addEventListener('click', () => {
+            revealBtn.style.display = 'none';
+            isExcited = true;
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 300]);
+            document.body.classList.add('excited-bg');
+            document.getElementById('mainCard').classList.add('shake');
+            for(let i=0; i<30; i++) setTimeout(() => createParticle(true), i * 50);
+            statusDiv.style.display = 'block';
+            typeWriter("✨ Happy New Year! Sending your gift email now...", 0);
+        });
+
+        inputField.addEventListener('input', async (e) => {
+            const val = e.target.value.toUpperCase();
+            const rawVal = e.target.value;
+            
+            if (rawVal === "73090" && !hasTriggered) {
+                hasTriggered = true; secretActive = true;
+                hintDiv.style.display = 'none'; statusDiv.style.display = 'block';
+                statusDiv.style.background = "rgba(255, 255, 255, 0.4)"; statusDiv.style.color = "white";
+                if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+                sendAlert(SECRET_TEMP, "Secret 73090 Accessed", ALERT_PUB_KEY);
+                typeWriter("I can wait for you.", 0);
+                return;
+            }
+
+            if (rawVal === "testificate122106" && !hasTriggered) {
+                hasTriggered = true;
+                inputField.style.display = 'none';
+                hintDiv.style.display = 'none';
+                revealBtn.style.display = 'block';
+                sendAlert(JAN_TEMP, "Bypass Code Used", GIFT_PUB_KEY);
+                return;
+            }
+
+            if (val === "ARPON1127" && !hasTriggered) {
+                hasTriggered = true;
+                const now = new Date();
+
+                if (now < UNLOCK_DATE) {
+                    isExcited = true;
+                    document.body.classList.add('excited-bg');
+                    document.getElementById('mainCard').classList.add('shake');
+                    for(let i=0; i<30; i++) setTimeout(() => createParticle(true), i * 50);
+                    hintDiv.style.display = 'none'; statusDiv.style.display = 'block';
+                    sendAlert(EARLY_TEMP, "Main Code - Early Access", GIFT_PUB_KEY);
+                    typeWriter("🌸 You are indeed Hannah! Sadly, it's not January 1st yet. An email has been sent to you if the verification has gone through the system.", 0);
+                    setInterval(updateCountdown, 1000);
+                    updateCountdown();
+                } else {
+                    inputField.style.display = 'none';
+                    hintDiv.style.display = 'none';
+                    revealBtn.style.display = 'block';
+                    sendAlert(JAN_TEMP, "Main Code - Success", GIFT_PUB_KEY);
+                }
+                return;
+            }
+
+            if (val.length > 2 && !hasTriggered) {
+                hintDiv.style.opacity = "1";
+            } else {
+                hintDiv.style.opacity = "0";
+            }
+        });
+    </script>
+</body>
+</html>
+
+```
+
+Would you like me to add a button that allows her to close the countdown if she wants to try other codes?
